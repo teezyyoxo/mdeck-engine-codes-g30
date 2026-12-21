@@ -16,6 +16,19 @@ static int index_of(uint8_t addr) {
 }
 
 int main() {
+  {
+    Engine e; e.init();
+    CHECK(!e.complete());
+    for (int i=0; i<active_count(); ++i) e.r[active_index(i)].state = kClean;
+    e.r[index_of(0x60)].state = kRefusedState;
+    CHECK(e.complete());
+    Result& dme = e.r[index_of(0x12)];
+    dme.state = kNoAnswer;
+    dme.last_status = kNoRoute;
+    char text[24];
+    CHECK(!e.complete());
+    CHECK(!strcmp(state_label(dme,text,sizeof(text)), "Not reached"));
+  }
   // Registry: exactly 36, twin DME separate, KAFAS 0x5D (never 0x50),
   // BDC 0x40, FLM 0x43/0x44, no duplicates.
   CHECK(kEcuCount == 36);

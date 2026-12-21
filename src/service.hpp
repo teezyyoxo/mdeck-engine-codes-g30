@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "core.hpp"
+#include "settings.hpp"
 
 namespace mdeck {
 namespace clear {
@@ -113,17 +114,31 @@ inline int cbs_parse(uint8_t owner, const uint8_t* reply, size_t n,
   }
   return k;
 }
+// The on-disk service log and CBS are metric. Round only at the UI boundary.
+inline int distance_display(int km, int units) {
+  return units == kUnitsImperial ? int((int64_t(km)*1000000 + 804672)/1609344) : km;
+}
+inline const char* distance_unit(int units) {
+  return units == kUnitsImperial ? "mi" : "km";
+}
 /* Plain remaining text: "12,000 km", "45 %", "180 days", "-". */
 inline void cbs_format_remaining(const CbsItem& it, char* buf,
-                                 size_t cap) {
+                                 size_t cap, int units = kUnitsMetric) {
+  // Time-based brake fluid must never show the 0x8000 field as 327,680 km.
+  if ((it.id == 3 && it.unit != 2) || it.unit > 2 ||
+      it.value < 0 || it.value >= 0x8000 || (it.unit == 0 && it.value > 100)) {
+    if (it.month && it.year) snprintf(buf, cap, "due %02d/%d", it.month, it.year);
+    else snprintf(buf, cap, "No reading");
+    return;
+  }
   switch (it.unit) {
     case 0: snprintf(buf, cap, "%d %% left", it.value); break;
     case 1: {
-      const int km = it.value * 10;
-      if (km >= 1000)
-        snprintf(buf, cap, "%d,%03d km left", km / 1000, km % 1000);
+      const int dist = distance_display(it.value * 10, units);
+      if (dist >= 1000)
+        snprintf(buf, cap, "%d,%03d %s left", dist / 1000, dist % 1000, distance_unit(units));
       else
-        snprintf(buf, cap, "%d km left", km);
+        snprintf(buf, cap, "%d %s left", dist, distance_unit(units));
       break;
     }
     case 2: snprintf(buf, cap, "%d days left", it.value); break;
@@ -139,7 +154,8 @@ inline void cbs_format_due(const CbsItem& it, char* buf, size_t cap) {
 /* Due soon / overdue for the pill tone: invalid or hidden data is
  * neutral, never claimed good. */
 inline int cbs_tone(const CbsItem& it) {  // 0 neutral 1 good 2 warn 3 bad
-  if (it.unit == 0xF || it.status >= 8) return 0;
+  if (it.unit > 2 || it.status >= 8 || it.value < 0 || it.value >= 0x8000 ||
+      (it.unit == 0 && it.value > 100) || (it.id == 3 && it.unit != 2)) return 0;
   if (it.unit == 0) return it.value <= 0 ? 3 : it.value <= 20 ? 2 : 1;
   if (it.unit == 1) {
     const int km = it.value * 10;
@@ -435,7 +451,7 @@ inline int service_read_all(Transport& t, ServiceState* s,
  * delta = tilt step; big = push step (date +30d, km +1000,
  * presets cycle forward). */
 inline void service_draft_adjust(ServiceEntry* d, int row, int delta,
-                                 bool big) {
+                                 bool big, int units = kUnitsMetric) {
   switch (row) {
     case 0:
       cycle_preset(d->item, sizeof(d->item), kServiceItems,
@@ -445,7 +461,8 @@ inline void service_draft_adjust(ServiceEntry* d, int row, int delta,
       service_date_add(d->date, big ? 30 : delta);
       break;
     case 2: {
-      int km = d->km + (big ? 1000 : delta * 100);
+      int64_t km = distance_display(d->km, units) + (big ? 1000 : int64_t(delta) * 100);
+      if (units == kUnitsImperial) km = (km * 1609344 + 500000) / 1000000;
       if (km < 0) km = 0;
       if (km > 999999) km = 999999;
       d->km = km;

@@ -12,6 +12,7 @@
 #include <string.h>
 #include "core.hpp"
 #include "service.hpp"
+#include "vehicle.hpp"
 #include "dtc.hpp"
 #include "ui.hpp"
 #include "nbt/ui/page.hpp"
@@ -32,6 +33,7 @@ enum ItemAction {
 };
 
 struct AppState {
+  Vehicle vehicle;
   Engine engine;
   int screen;
   int detail;
@@ -54,7 +56,7 @@ struct AppState {
   ServiceState service;  // Service (beta): CBS + manual log
   char route[72];       // honest route: bridge-only 12 of 36 ECUs
   void init() {
-    engine.init(); summary.init();
+    engine.init(); summary.init(); vehicle.init();
     screen = kHome; detail = 0; diag_available = false; working = false;
     work_current = -1; work_done = 0; work_total = 0;
     have_summary = false; pending_clear = -2;
@@ -74,6 +76,10 @@ inline const char* group_label(const char* g) {
   if (!strcmp(g, "driver_assist")) return "Driver assistance";
   if (!strcmp(g, "comfort")) return "Comfort";
   return g;
+}
+inline const char* ecu_title(int i) {
+  return kEcus[i].addr == 0x12 ? "Engine DME"
+         : kEcus[i].addr == 0x13 ? "Engine DME 2" : kEcus[i].name;
 }
 inline int state_tone(const Result& r) {
   switch (r.state) {
@@ -238,8 +244,11 @@ struct View {
                  e.faulted_ecus(),
                  e.single_dme() ? " - single DME" : "");
         model.pill_tone = cards::kWarn;
+      } else if (scanned && !e.complete()) {
+        snprintf(model.pill, sizeof(model.pill), "Partial scan");
+        model.pill_tone = cards::kWarn;
       } else if (scanned) {
-        snprintf(model.pill, sizeof(model.pill), "All clear%s",
+        snprintf(model.pill, sizeof(model.pill), "Scanned units clear%s",
                  e.single_dme() ? " - single DME" : "");
         model.pill_tone = cards::kGood;
       } else if (e.single_dme()) {
@@ -253,9 +262,11 @@ struct View {
         const int i = active_index(k);
         char v[40], d[16];
         state_label(e.r[i], v, sizeof(v));
+        if (!bridge_can_codes(kEcus[i].addr) && e.r[i].state == kRefusedState)
+          snprintf(v, sizeof(v), "Service only");
         snprintf(d, sizeof(d), "%02X", kEcus[i].addr);
         char nm[96];
-        snprintf(nm, sizeof(nm), "%s", kEcus[i].name);
+        snprintf(nm, sizeof(nm), "%s", ecu_title(i));
         if (strlen(nm) > 24) {
           char* paren = strstr(nm, " (");
           if (paren) *paren = 0;
@@ -266,11 +277,13 @@ struct View {
     } else if (s.screen == kDetail) {
       const int i = s.detail;
       const Result& r = e.r[i];
-      snprintf(title, sizeof(title), "        %s", kEcus[i].name);
+      snprintf(title, sizeof(title), "        %s", ecu_title(i));
       p.title = title;
       p.status = group_label(kEcus[i].group);
       model.layout = cards::kLayoutDetail;
       char v[40]; state_label(r, v, sizeof(v));
+      if (!bridge_can_codes(kEcus[i].addr) && r.state == kRefusedState)
+        snprintf(v, sizeof(v), "Service only");
       snprintf(model.pill, sizeof(model.pill), "%s", v);
       model.pill_tone = state_tone(r);
       const bool faulted = r.state == kFaulted || r.state == kStillFaulted;
@@ -374,7 +387,7 @@ struct View {
       const ObdCc0* cc0 = kn ? obd_cc0(kn->obd) : NULL;
       snprintf(title, sizeof(title), "        %02X%02X%02X%s%s", code[0],code[1],code[2],
                kn?"  ":"", kn?kn->obd:"");
-      p.title = title; p.status = kEcus[i].name;
+      p.title = title; p.status = ecu_title(i);
       model.layout = cards::kLayoutDetail;
       snprintf(model.pill, sizeof(model.pill), "%s", pill_label(status_pill(code[3])));
       model.pill_tone = status_pill(code[3])==kPillActive?cards::kBad:
@@ -581,14 +594,14 @@ struct View {
       for (int i = 0; i < sv.item_count; ++i) {
         const CbsItem& it = sv.items[i];
         char left[48], due[48];
-        cbs_format_remaining(it, left, sizeof(left));
+        cbs_format_remaining(it, left, sizeof(left), s.settings.units);
         cbs_format_due(it, due, sizeof(due));
         const int tone = cbs_tone(it) == 3 ? cards::kBad
                          : cbs_tone(it) == 2 ? cards::kWarn
                          : cbs_tone(it) == 1 ? cards::kGood
                                              : cards::kNeutral;
         add(cbs_item_name(it.id), kActCbsItem, i, cards::kIconNone,
-            tone, NULL, left, due, tone);
+            tone, NULL, left, strcmp(left, due) ? due : "", tone);
       }
       add("Your service log", kActNone, 0, cards::kIconList,
           cards::kNeutral, NULL, av, "newest first",
@@ -600,9 +613,9 @@ struct View {
         const ServiceEntry& e = sv.log.entries[i];
         char det[48];
         if (e.notes[0])
-          snprintf(det, sizeof(det), "%d km - %s", e.km, e.notes);
+          snprintf(det, sizeof(det), "%d %s - %s", distance_display(e.km, s.settings.units), distance_unit(s.settings.units), e.notes);
         else
-          snprintf(det, sizeof(det), "%d km", e.km);
+          snprintf(det, sizeof(det), "%d %s", distance_display(e.km, s.settings.units), distance_unit(s.settings.units));
         add(e.item, kActLogEntry, i, cards::kIconNone,
             cards::kInfo, NULL, e.date, det, cards::kInfo);
       }
@@ -634,8 +647,8 @@ struct View {
       add("Date", kActEditRow, 1, cards::kIconList, cards::kInfo,
           NULL, d.date, "tilt 1d push 30d", cards::kInfo);
       char kv[48];
-      snprintf(kv, sizeof(kv), "%d km", d.km);
-      add("Km", kActEditRow, 2, cards::kIconPulse, cards::kInfo,
+      snprintf(kv, sizeof(kv), "%d %s", distance_display(d.km, s.settings.units), distance_unit(s.settings.units));
+      add("Odometer", kActEditRow, 2, cards::kIconPulse, cards::kInfo,
           NULL, kv, "tilt 100 push 1000", cards::kInfo);
       add("Notes", kActEditRow, 3, cards::kIconList, cards::kInfo,
           NULL, d.notes[0] ? d.notes : "(blank)", "tilt / push",
@@ -726,7 +739,7 @@ struct View {
           "Leave app", "Exit");
     } else {  // kHome
       p.title = "///M  ENGINE CODES";
-      p.status = "F90 M5";
+      p.status = s.vehicle.label;
       model.layout = cards::kLayoutHomeTiles;
       if (!s.diag_available) {
         snprintf(model.pill, sizeof(model.pill), "Not connected");
@@ -762,8 +775,13 @@ struct View {
         stat_num(0, e.count_state(kClean), "Clean", cards::kGood);
         stat_num(1, e.count_state(kCleared), "Cleared", cards::kGood);
         stat_num(2, e.no_answer(), "Silent", cards::kWarn);
+      } else if (!e.complete()) {
+        snprintf(model.pill, sizeof(model.pill), "Partial scan");
+        model.pill_tone = cards::kWarn;
+        snprintf(model.headline, sizeof(model.headline), "%d ECUs answered", e.answered());
+        snprintf(model.sub, sizeof(model.sub), "Fault status unknown for unread ECUs.");
       } else {
-        snprintf(model.pill, sizeof(model.pill), "All clear");
+        snprintf(model.pill, sizeof(model.pill), "Scanned units clear");
         model.pill_tone = cards::kGood;
         snprintf(model.big, sizeof(model.big), "0");
         model.big_tone = cards::kGood;
@@ -788,7 +806,7 @@ struct View {
       if (!scanned) snprintf(fv, sizeof(fv), "Not scanned");
       else if (e.faulted_ecus())
         snprintf(fv, sizeof(fv), "%d faulted", e.faulted_ecus());
-      else snprintf(fv, sizeof(fv), "All clear");
+      else snprintf(fv, sizeof(fv), "%s", e.complete() ? "Scanned units clear" : "Partial scan");
       add("View ECUs", kActViewList, 0, cards::kIconList, cards::kNeutral,
           "Each ECU and its codes", fv);
       if (e.faulted_ecus())
@@ -852,8 +870,8 @@ struct View {
           s.service.log.entries[s.service.pending_delete];
       snprintf(dialog_title, sizeof(dialog_title), "Delete entry?");
       snprintf(dialog_text, sizeof(dialog_text),
-               "Delete %s on %s at %d km from your service log?",
-               e.item, e.date, e.km);
+               "Delete %s on %s at %d %s from your service log?",
+               e.item, e.date, distance_display(e.km, s.settings.units), distance_unit(s.settings.units));
       dialog.title = dialog_title;
       dialog.text = dialog_text;
       dialog.lines = 3;

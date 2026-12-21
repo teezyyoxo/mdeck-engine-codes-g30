@@ -22,11 +22,9 @@ export TMPDIR := $(abspath build)
 $(shell mkdir -p build screenshots)
 HOST_CXXFLAGS := -O2 -std=c++11 -Wall -Wextra -fno-exceptions -fno-rtti \
 	-Isrc $(NBT_SDK_INC) $(NBT_SDK_UI_INC)
-VERSION ?= 0.6.4
-# Signing inputs have no defaults: the packager supplies their own
-# sequence number, NBT Manager checkout and signing key, e.g.
-#   make package MANAGER_DIR=../manager APP_KEY=/path/to/key.pem SEQ=1
-SEQ ?=
+VERSION ?= $(strip $(shell cat VERSION))
+# Developers supply the Manager checkout and signing key. Override SEQ for test packages.
+SEQ ?= 1000
 MANAGER_DIR ?=
 APP_KEY ?=
 

@@ -5,6 +5,7 @@
 #include <string.h>
 #include "service.hpp"
 #include "mock.hpp"
+#include "vehicle.hpp"
 
 using namespace mdeck::clear;
 static int failures = 0;
@@ -47,6 +48,65 @@ int main() {
   CHECK(cbs_owner(0x01) == 0x12 && cbs_owner(0x0D) == 0x12 &&
         cbs_owner(0x02) == 0x29 && cbs_owner(0x06) == 0x29 &&
         cbs_owner(0x03) == 0x60 && cbs_owner(0x23) == 0x60);
+  CbsItem service = items[0];
+  service.value = 3447;
+  cbs_format_remaining(service, buf, sizeof(buf), kUnitsImperial);
+  CHECK(!strcmp(buf, "21,419 mi left"));
+  cbs_format_remaining(service, buf, sizeof(buf));
+  CHECK(!strcmp(buf, "34,470 km left"));
+  service.id = 3; service.value = 0x8000;
+  cbs_format_remaining(service, buf, sizeof(buf), kUnitsImperial);
+  CHECK(!strcmp(buf, "due 03/2027") && cbs_tone(service) == 0);
+  service.month = 0;
+  cbs_format_remaining(service, buf, sizeof(buf));
+  CHECK(!strcmp(buf, "No reading"));
+  service.id = 1;
+  cbs_format_remaining(service, buf, sizeof(buf));
+  CHECK(!strcmp(buf, "No reading") && cbs_tone(service) == 0);
+  ServiceEntry miles;
+  miles.init();
+  service_draft_adjust(&miles, 2, 1, false, kUnitsImperial);
+  CHECK(miles.km == 161 && distance_display(miles.km, kUnitsImperial) == 100);
+  service_draft_adjust(&miles, 2, 1, true, kUnitsImperial);
+  CHECK(distance_display(miles.km, kUnitsImperial) == 1100);
+  Vehicle v;
+  v.init("J29-NBTEvo-0319");
+  CHECK(!strcmp(v.label, "J29"));
+  v.init("WBA00000000000000");
+  CHECK(!strcmp(v.label, "Model unknown"));
+  // Synthetic test identifiers. No owner data.
+  const char* samples[] = {"WBAJA5C32H0000000", "WBAJE7C50H0000000", "WBA5B1C53G0000000"};
+  const char* expected[] = {"G30 530i", "G30 540i xDrive", "F10 535i"};
+  for (int i=0;i<3;++i) {
+    uint8_t bytes[17]; memcpy(bytes,samples[i],17);
+    v.init();
+    CHECK(!v.resolve(bytes,16));
+    CHECK(v.resolve(bytes,17));
+    CHECK(!strcmp(v.label, expected[i]));
+    struct Identification : MockTransport {
+      const uint8_t* id;
+      int read(uint8_t ecu, uint16_t did, uint8_t* dst, size_t cap,
+               size_t* len, uint8_t* nrc) {
+        CHECK(ecu == 0x60 && did == 0xf190 && cap >= 17);
+        *len = 0; *nrc = 0;
+        if (!id) return kTimeout;
+        memcpy(dst,id,17); *len=17; return kOk;
+      }
+    } t;
+    t.id = NULL;
+    v.init(i==2 ? "F10-NBTEvo-0319" : "G30-NBTEvo-0319");
+    CHECK(!v.identify(t) && !strcmp(v.label,v.series));
+    t.id=bytes;
+    CHECK(v.identify(t) && !strcmp(v.label,expected[i]));
+    v.init("J29-NBTEvo-0319");
+    CHECK(!v.resolve(bytes,17) && !strcmp(v.label, "Model conflict"));
+    bytes[8] = bytes[8]=='0' ? '1' : '0';
+    CHECK(!Vehicle::valid_us(bytes,17));
+  }
+  v.init();
+  const uint8_t unsupported[] = "WBAZZ9C39H0000000";
+  CHECK(Vehicle::valid_us(unsupported,17) && !v.resolve(unsupported,17));
+  CHECK(!strcmp(v.label, "Model unknown"));
   // Manual log: parse tolerant, newest first, round-trip.
   ServiceLog log;
   const char* tsv =

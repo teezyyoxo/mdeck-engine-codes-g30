@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-/* MDeck Engine Codes v0.6.5 - ONE native QNX package, bridge-only.
+/* MDeck Engine Codes Dev - ONE native QNX package, bridge-only.
  * Service (beta): CBS read + manual log only; reset is not in
  * this build (no control permission, 2E refused in-app).
  * Diagnostics go through the signed bridge diag policy only: the
@@ -23,6 +23,7 @@
 #include "mock.hpp"
 #endif
 #include "nbt/app/car_data.hpp"
+#include "nbt/app/car_profile.hpp"
 #include "nbt/app/clock.hpp"
 #include "nbt/app/diag.hpp"
 #include "nbt/app/lifecycle.hpp"
@@ -234,6 +235,9 @@ void finish_work(int screen, const char* toast) {
 
 void* worker(void*) {
   BridgeTransport real;
+  Vehicle vehicle;
+  vehicle.init();
+  bool attempted = false;
 #ifdef MDECK_SIM
   MockTransport mock;
 #endif
@@ -243,6 +247,8 @@ void* worker(void*) {
     g_transport = &mock; ok = true;
 #endif
   } else {
+    nbt::app::CarProfile profile = {};
+    if (nbt::app::read_car_profile(&profile)) vehicle.init(profile.model);
     static nbt::app::CarData car;  // constructed on first worker run
     g_car = &car;
     g_car_ok = car.init();
@@ -254,6 +260,7 @@ void* worker(void*) {
         real.bridge_ok ? "ready" : "no", g_car_ok ? "ready" : "no");
   }
   pthread_mutex_lock(&g_mu);
+  g_state.vehicle = vehicle;
   g_state.diag_available = ok;
   if (!g_sim) real.route_label(g_state.route, sizeof(g_state.route));
   if (!ok) snprintf(g_state.toast, sizeof(g_state.toast),
@@ -301,6 +308,16 @@ void* worker(void*) {
 
     // Run on a private Engine copy; publish it under the mutex as results
     // land so the UI counts stay live.
+    if (!attempted && !g_sim && ok && !g_cancel &&
+        (cmd == kCmdScanAll || cmd == kCmdServiceRead)) {
+      attempted = true;
+      beat_rearm();
+      vehicle.identify(real);
+      pthread_mutex_lock(&g_mu);
+      g_state.vehicle = vehicle;
+      pthread_mutex_unlock(&g_mu);
+      beat_rearm();
+    }
     if (cmd == kCmdScanAll) {
       // Core scan: first pass + retry pass over silent/busy ECUs,
       // published as results land.
@@ -826,7 +843,7 @@ int main(int argc, char** argv) {
               pthread_mutex_lock(&g_mu);
               service_draft_adjust(&g_state.service.draft,
                                    view.action_arg[focus], delta,
-                                   false);
+                                   false, g_state.settings.units);
               pthread_mutex_unlock(&g_mu);
             } else if (page.slots()) {
               focus = delta > 0
@@ -1013,9 +1030,15 @@ int main(int argc, char** argv) {
               // Read-only here: no control permission in the
               // signed policy, so reset is not offered at all.
               pthread_mutex_lock(&g_mu);
-              snprintf(g_state.toast, sizeof(g_state.toast),
-                       "Reset is not in this build - service "
-                       "read and log only");
+              if (arg >= 0 && arg < g_state.service.item_count) {
+                const CbsItem& it = g_state.service.items[arg];
+                char left[48], due[48];
+                cbs_format_remaining(it, left, sizeof(left), g_state.settings.units);
+                cbs_format_due(it, due, sizeof(due));
+                snprintf(g_state.toast, sizeof(g_state.toast), "%s%s%s",
+                         left, !strcmp(left, due) ? "" : " - ",
+                         !strcmp(left, due) ? "" : due);
+              }
               pthread_mutex_unlock(&g_mu);
               toast_until = now + 2500;
               break;
@@ -1066,7 +1089,7 @@ int main(int argc, char** argv) {
               }
               pthread_mutex_lock(&g_mu);
               service_draft_adjust(&g_state.service.draft, arg,
-                                   delta, big);
+                                   delta, big, g_state.settings.units);
               pthread_mutex_unlock(&g_mu);
               break;
             }

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="491" height="29" viewBox="0 0 491 29" role="img" aria-label="Developer preview 0.1.0, NBT Evo, bridge 1.20, MPL-2.0">
+<rect x="0" y="0" width="144" height="29" rx="6" fill="#12304b"/>
+<text x="72.0" y="19.2" font-size="12" font-family="DejaVu Sans,Arial,sans-serif" letter-spacing=".65" font-weight="bold" text-anchor="middle" fill="#99d9ff">PREVIEW  0.1.0</text>
+<rect x="151" y="0" width="91" height="29" rx="6" fill="#222b37"/>
+<text x="196.5" y="19.2" font-size="12" font-family="DejaVu Sans,Arial,sans-serif" letter-spacing=".65" font-weight="bold" text-anchor="middle" fill="#e4eaf3">NBT EVO</text>
+<rect x="249" y="0" width="141" height="29" rx="6" fill="#222b37"/>
+<text x="319.5" y="19.2" font-size="12" font-family="DejaVu Sans,Arial,sans-serif" letter-spacing=".65" font-weight="bold" text-anchor="middle" fill="#e4eaf3">BRIDGE  1.20</text>
+<rect x="397" y="0" width="94" height="29" rx="6" fill="#222b37"/>
+<text x="444.0" y="19.2" font-size="12" font-family="DejaVu Sans,Arial,sans-serif" letter-spacing=".65" font-weight="bold" text-anchor="middle" fill="#e4eaf3">MPL-2.0</text>
+</svg>

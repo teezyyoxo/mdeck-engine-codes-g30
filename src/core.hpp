@@ -204,6 +204,14 @@ struct Engine {
     return count_state(kClean) + count_state(kFaulted) +
            count_state(kCleared) + count_state(kStillFaulted);
   }
+  bool complete() const {
+    for (int k = 0; k < active_count(); ++k) {
+      const int i = active_index(k);
+      if (!bridge_can_codes(kEcus[i].addr) || r[i].state == kNotFitted) continue;
+      if (!result_answered(r[i])) return false;
+    }
+    return answered() > 0;
+  }
   int batch_faulted(int batch, int batch_size = kBatchSize) const {
     int n = 0;
     for (int k = batch_lo_for(batch, batch_size);
@@ -542,7 +550,9 @@ inline const char* state_label(const Result& r, char* buf, size_t cap) {
     case kClean: snprintf(buf, cap, "Clean"); break;
     case kFaulted: snprintf(buf, cap, "%d code%s", r.code_count,
                             r.code_count == 1 ? "" : "s"); break;
-    case kNoAnswer: snprintf(buf, cap, "No answer"); break;
+    case kNoAnswer:
+      snprintf(buf, cap, "%s", r.last_status == kNoRoute ? "Not reached" : "No answer");
+      break;
     case kRefusedState: snprintf(buf, cap, "Refused"); break;
     case kBusyState: snprintf(buf, cap, "Busy"); break;
     case kCleared: snprintf(buf, cap, "Cleared"); break;

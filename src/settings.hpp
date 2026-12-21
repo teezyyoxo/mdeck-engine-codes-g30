@@ -27,7 +27,7 @@ struct Settings {
   int batch_size;      // ECUs per scan/clear batch (default 12)
   bool auto_save;      // snapshot after scan/clear without asking
   bool freeze_frame;   // request 19 04 when a code is opened
-  int units;           // Units: freeze-frame values bar/C/km/h vs psi/F/mph
+  int units;           // Units: service distance and freeze-frame values bar/C/km/h vs psi/F/mph
   int dme_mode;        // DmeMode: Auto detect / Twin expected / Single
   /* Fingerprint of the manager live-settings snapshot last reconciled
    * ("" = never). Lets OPTIONS edits (settings.json) and phone/manager
@@ -79,7 +79,7 @@ inline const char* units_label(int units) {
   return units == kUnitsImperial ? "Imperial" : "Metric";
 }
 inline const char* units_detail(int units) {
-  return units == kUnitsImperial ? "psi, F, mph" : "bar, C, km/h";
+  return units == kUnitsImperial ? "psi, F, mph, mi" : "bar, C, km/h, km";
 }
 /* Push-to-cycle order for the Options DME MODE row. */
 inline int next_dme_mode(int mode) {

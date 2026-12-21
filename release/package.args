@@ -1,5 +1,5 @@
 --app
-mdeck-engine-codes
+tg-mdeck-engine-codes
 --compat
 nbt_6.5_armv7
 --bridge
@@ -25,9 +25,9 @@ dme_mode|DME mode|auto|auto,twin,single
 --icon
 release/icon.png
 --name
-MDeck Engine Codes
+MDeck Engine Codes Dev
 --property
-Car|2019 BMW M5 F90 pre-LCI
+Car|Coded profile and offline identification
 --property
 ECUs|12 of 36 via bridge policy, DME mode Auto/Twin/Single
 --property
@@ -49,7 +49,7 @@ DME Auto: DME2 silent on repeated probes while DME1 answers
 --text
 = NOT FITTED - SINGLE DME, excluded from faults/clears.
 --text
-60 cluster service-read only, read also on 12/29. Service
+60 cluster read only for service and local model lookup, read also on 12/29. Service
 --text
 (beta) shows CBS due items + your manual log; reset is not
 --text

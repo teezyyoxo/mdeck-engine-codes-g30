@@ -93,7 +93,7 @@ lines = [l.strip() for l in args.splitlines()
          if l.strip() and not l.strip().startswith("#")]
 def value(flag):
     return lines[lines.index(flag) + 1]
-assert value("--app") == "mdeck-engine-codes"
+assert value("--app") == "tg-mdeck-engine-codes"
 assert value("--bridge") == "1.20"
 assert value("--bridge-diag") == policy, "package.args policy drift"
 assert value("--bridge-cds") == "driving.speedActual,driving.gear"
@@ -119,7 +119,7 @@ for need in ("Bridge-only: 12 of 36", "codes-only", "codes+clear",
              "re-read after every clear", "fresh speed 0",
              "fail-closed", "No fault catalogue",
              "NOT FITTED - SINGLE DME", "Service",
-             "60 cluster service-read only",
+             "60 cluster read only for service and local model lookup",
              "reset is not"):
     assert need in args, "package.args must disclose: %s" % need
 for bad in ("HSFZ", "6801", "ENET", "all 36 ECUs"):
@@ -140,7 +140,7 @@ for ecu in SUBSET:
 assert "clear_allowed" in core and "speed == 0" in core
 main = open(os.path.join(APP, "src", "main.cpp")).read()
 assert "parked_ok(NULL)" in main and "kNotParked" in main
-print("registry exact 36 ECUs; single package mdeck-engine-codes, "
+print("registry exact 36 ECUs; single package tg-mdeck-engine-codes, "
       "bridge-only 12 of 36 ECUs (%d chars), "
       "fail-closed parked gate, no bundled catalogue, package.args %d bytes"
       % (len(policy), len(args.encode())))
