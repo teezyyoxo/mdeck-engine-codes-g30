@@ -5,7 +5,14 @@ This fork tracks its own [VERSION](VERSION). The development packages use [`tg-m
 
 ## 0.1.2 · December 22, 2026
 
-- Center footer instructions.
+- Centered instructions within their own panels during scans and on the [engine fault list](screenshots/04-detail-dme-right.png).
+- Kept the scan and clear permissions unchanged.
+
+![Scan progress with separate counts for faults, clean replies and missing responses](screenshots/26-scanning-single-dme.png)
+
+[View all screenshots](README.md#screenshots) · Developer preview 0.1.2 · Sequence 1002
+
+Desktop simulation. In-car testing is pending.
 
 ## 0.1.1 · December 22, 2026
 

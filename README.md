@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="#reading-a-scan">Reading a scan</a> &nbsp;·&nbsp;
+  <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
   <a href="#build">Build</a> &nbsp;·&nbsp;
   <a href="#roadmap">Roadmap</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
@@ -35,6 +36,18 @@ The bridge policy lists **12 control units**. Eleven allow fault reads. The inst
 
 Turn the controller to move, push to open a row and press **BACK** to return. Save a snapshot before considering a clear. Clearing requires confirmation and fresh parked-state data. The [bridge policy](release/bridge-diag.policy) limits which units can be cleared.
 
+## Screenshots
+
+These 0.1.2 simulator runs use separate sample data. During a scan, the right panel counts replies. Select an engine code in the module view to open its details.
+
+**Scan in progress · single DME**
+
+![Scan progress with separate counts for faults, clean replies and missing responses](screenshots/26-scanning-single-dme.png)
+
+**Engine module · three sample codes**
+
+![Engine fault list with the instruction centered below the codes](screenshots/04-detail-dme-right.png)
+
 ## Which car is this?
 
 Home starts with the chassis reported by the head unit, when available. The first full scan or service read tries the cluster once for the VIN. A valid US check digit, model year and a known descriptor can add the model badge.
@@ -51,7 +64,7 @@ Brake fluid uses time or a valid due date. A missing interval shows **No reading
 
 ## Updating a Dev install
 
-Sign sequence 1001 with the same developer key used for the previous Dev installation. During an update, the app now holds its lease and sends heartbeats until Manager ends the check. This check opens no display and requests no vehicle data. Normal launches and permissions are unchanged.
+For 0.1.2, sign sequence **1002** with the same developer key you used for the previous Dev installation. During an update, the app holds its lease and sends heartbeats until Manager ends the check. This check opens no display and requests no vehicle data. Normal launches and permissions are unchanged.
 
 Run `python3 tests/check_update.py PATH_TO_HOST_BINARY` on Linux to check the lease, heartbeats and shutdown with the desktop app. Use a build of `src/main.cpp` linked to the pinned host SDK.
 
