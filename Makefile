@@ -24,7 +24,7 @@ HOST_CXXFLAGS := -O2 -std=c++11 -Wall -Wextra -fno-exceptions -fno-rtti \
 	-Isrc $(NBT_SDK_INC) $(NBT_SDK_UI_INC)
 VERSION ?= $(strip $(shell cat VERSION))
 # Developers supply the Manager checkout and signing key. Override SEQ for test packages.
-SEQ ?= 1001
+SEQ ?= 1002
 MANAGER_DIR ?=
 APP_KEY ?=
 

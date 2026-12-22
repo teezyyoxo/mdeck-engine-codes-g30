@@ -213,10 +213,11 @@ struct Canvas {
     text(s, font, color, x + (w - width) / 2, y, width + 4);
   }
   void para(const char* s, const lv_font_t* font, uint32_t color, int x,
-            int y, int w, int lines) {
+            int y, int w, int lines, bool center = false) {
     if (!s || !s[0]) return;
-    if (!nbt::ui::draw::paragraph(screen, s, font, color, x, y, w, lines))
-      ok = false;
+    lv_obj_t* label = nbt::ui::draw::paragraph(screen, s, font, color, x, y, w, lines);
+    if (!label) ok = false;
+    else if (center) lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
   }
 
   /* A card: subtle border, layered fill, accent top edge on the hero.
@@ -462,7 +463,7 @@ struct Canvas {
     }
     if (footer_h)
       para(m.footer, f.line, 0x6b7480, x + pad, y + h - S(20) - footer_h,
-           w - 2 * pad, footer_lines);
+           w - 2 * pad, footer_lines, true);
   }
 
   /* Big horizontal action tile: icon, title, subtitle, pill, chevron. */
@@ -798,9 +799,9 @@ struct Canvas {
             snprintf(more, sizeof(more),
                      "%d codes - showing %d-%d - scroll", codes,
                      start + 1, end);
-            para(more, f.line, kSlate, x + S(18), B - S(58), w - S(36), 2);
+            para(more, f.line, kSlate, x + S(18), B - S(58), w - S(36), 2, true);
           } else if (m.note[0]) {
-            para(m.note, f.line, kSlate, x + S(18), B - S(58), w - S(36), 2);
+            para(m.note, f.line, kSlate, x + S(18), B - S(58), w - S(36), 2, true);
           }
         }
         break;
@@ -867,7 +868,7 @@ struct Canvas {
           para(m.footer, f.line, kSlate, x + S(26),
                T + counts_h - S(24) -
                    2 * lv_font_get_line_height(f.line),
-               w - S(52), 2);
+               w - S(52), 2, true);
         if (m.tile_count > 0)
           action_tile(m.tiles[0], 0, x, T + counts_h + g, w, cancel_h);
         break;
@@ -884,7 +885,7 @@ struct Canvas {
           stat_card(m.cards[i], x + (i % 2) * (tw_ + g),
                     T + (i / 2) * (th + g), tw_, th);
         if (m.note[0])
-          text(m.note, f.line, kSlate, x + S(4), T + grid_h + S(12), w);
+          para(m.note, f.line, kSlate, x, T + grid_h + S(12), w, 1, true);
         const int n = m.tile_count;
         if (n > 0) {
           const int tw2 = (W - (n - 1) * g) / n;
@@ -928,7 +929,7 @@ struct Canvas {
       box(L + S(20), ty + (toast_h - S(18)) / 2, S(18), S(18), kMBlue, S(9));
       para(m.toast, f.line, kInk, L + S(52),
            ty + (toast_h - lv_font_get_line_height(f.line)) / 2,
-           W - S(76), 1);
+           W - S(104), 1, true);
       B = full_b; H = full_h;
     }
     return ok ? 0 : -1;

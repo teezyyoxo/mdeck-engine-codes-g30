@@ -3,6 +3,10 @@
 
 This fork tracks its own [VERSION](VERSION). The development packages use [`tg-mdeck-engine-codes`](release/package.args) to keep catalog installations separate.
 
+## 0.1.2 · December 22, 2026
+
+- Center footer instructions.
+
 ## 0.1.1 · December 22, 2026
 
 During an update, the app now holds its lease and sends heartbeats until Manager ends the check. This check opens no display and requests no vehicle data. Normal launches and permissions are unchanged.
