@@ -677,8 +677,14 @@ int main(int argc, char** argv) {
   nbt::app::Lifecycle lifecycle;
   if (int rc = lifecycle.init(argc, argv)) return rc;
   nbt::app::log_install_crash_handlers();
-  if (lifecycle.is_check_mode()) {  // health check: no window, no diag
-    lifecycle.send_ready();
+  if (lifecycle.is_check_mode()) {
+    // Manager verifies a live lease and heartbeats until it stops this check.
+    // Keep check mode free of display, diagnostic and vehicle I/O.
+    if (!lifecycle.send_ready()) return 1;
+    while (!lifecycle.stopping()) {
+      lifecycle.tick(nbt::app::monotonic_ms(), NULL, NULL);
+      usleep(50000);
+    }
     lifecycle.close_fds();
     return 0;
   }

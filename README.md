@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="docs/status.svg" alt="Preview 0.1.0 · NBT Evo · Bridge 1.20 · MPL-2.0" width="491" /></a>
+  <a href="CHANGELOG.md"><img src="docs/status.svg" alt="Preview 0.1.1 · NBT Evo · Bridge 1.20 · MPL-2.0" width="491" /></a>
 </p>
 
 <p align="center">
@@ -48,6 +48,12 @@ Home starts with the chassis reported by the head unit, when available. The firs
 Open **Service → Read service** to see the car’s Condition Based Service items. Choose **Options → Units → Imperial** for miles. A vehicle check with 34,470 km remaining displays as **21,419 mi**. Saved entries keep their kilometer values across unit changes.
 
 Brake fluid uses time or a valid due date. A missing interval shows **No reading**. The manual service log is separate from the car’s records and cannot reset a CBS interval.
+
+## Updating a Dev install
+
+Sign sequence 1001 with the same developer key used for the previous Dev installation. During an update, the app now holds its lease and sends heartbeats until Manager ends the check. This check opens no display and requests no vehicle data. Normal launches and permissions are unchanged.
+
+Run `python3 tests/check_update.py PATH_TO_HOST_BINARY` on Linux to check the lease, heartbeats and shutdown with the desktop app. Use a build of `src/main.cpp` linked to the pinned host SDK.
 
 ## Build
 
